@@ -1,0 +1,122 @@
+Sub Кнопка1_Щелчок()
+    Dim resultArray As Variant
+    Dim i As Long
+    ' Получаем массив начиная со строки 2
+    Dim search As String
+    search = CStr(Worksheets("Лист2").Range("A2").Value)
+    
+    resultArray = GetCellsArray(2, search)
+    
+    ' Проверяем, не пустой ли массив
+    If Not IsEmpty(resultArray) Then
+        ' Убираем повторы и сортируем
+        resultArray = RemoveDuplicatesAndSort(resultArray)
+        
+        ' Очищаем предыдущие результаты на Лист2 в столбце D
+        Worksheets("Лист2").Range("D2:D" & Rows.count).ClearContents
+        
+        ' Выводим результаты на Лист2 начиная с D2
+        Worksheets("Лист2").Range("D2").Resize(UBound(resultArray, 1), 1).Value = resultArray
+    Else
+        MsgBox "Данные не найдены"
+    End If
+End Sub
+
+Function GetCellsArray(startRow As Long, search As String) As Variant
+    Dim lastRow As Long
+    Dim arrA As Variant, arrC As Variant
+    Dim filteredArr() As Variant
+    Dim i As Long, count As Long
+    
+    ' Определяем последнюю строку
+   lastRow = Worksheets("Лист1").Cells(Rows.count, "A").End(xlUp).Row
+    
+    If startRow > lastRow Then
+        GetCellsArray = Array()
+        Exit Function
+    End If
+    
+    ' Получаем данные из столбцов A и C
+    arrA = Worksheets("Лист1").Range("A" & startRow & ":A" & lastRow).Value
+    arrC = Worksheets("Лист1").Range("C" & startRow & ":C" & lastRow).Value
+    
+    ' Подсчитываем количество строк, удовлетворяющих условию
+    count = 0
+    For i = 1 To UBound(arrA, 1)
+        If CStr(arrA(i, 1)) = search Then
+            count = count + 1
+        End If
+    Next i
+    
+    If count = 0 Then
+        GetCellsArray = Array()
+        Exit Function
+    End If
+    
+    ' Создаем новый массив для отфильтрованных данных
+    ReDim filteredArr(1 To count, 1 To 1)
+    
+    ' Заполняем отфильтрованный массив
+    count = 0
+    For i = 1 To UBound(arrA, 1)
+        If CStr(arrA(i, 1)) = search Then
+            count = count + 1
+            ' ИСПРАВЛЕНИЕ: arrC(i, 1) вместо arrC(i, 2)
+            filteredArr(count, 1) = arrC(i, 1) ' Столбец C
+        End If
+    Next i
+    
+    GetCellsArray = filteredArr
+End Function
+
+
+Function RemoveDuplicatesAndSort(arr As Variant) As Variant
+    Dim dict As Object
+    Dim i As Long
+    
+    ' Используем Dictionary для удаления дубликатов
+    Set dict = CreateObject("Scripting.Dictionary")
+    
+    ' Добавляем уникальные значения в словарь
+    For i = 1 To UBound(arr, 1)
+        If Not dict.Exists(arr(i, 1)) Then
+            dict.Add arr(i, 1), 1
+        End If
+    Next i
+    
+    ' Получаем ключи из словаря в массив
+    Dim keys As Variant
+    keys = dict.keys
+    
+    ' Используем встроенную сортировку через Application.WorksheetFunction
+    If dict.count > 0 Then
+        ' Создаем временный диапазон для сортировки
+        Dim tempRange As Range
+        Set tempRange = Worksheets("Лист2").Range("Z1:Z" & dict.count)
+        
+        ' Записываем ключи во временный диапазон
+        For i = 0 To UBound(keys)
+            tempRange.Cells(i + 1, 1).Value = keys(i)
+        Next i
+        
+        ' Сортируем диапазон
+        tempRange.Sort Key1:=tempRange.Cells(1, 1), Order1:=xlAscending, Header:=xlNo
+        
+        ' Читаем отсортированные значения обратно
+        For i = 0 To UBound(keys)
+            keys(i) = tempRange.Cells(i + 1, 1).Value
+        Next i
+        
+        ' Очищаем временный диапазон
+        tempRange.ClearContents
+    End If
+    
+    ' Преобразуем обратно в двумерный массив
+    ReDim resultArr(1 To dict.count, 1 To 1) As Variant
+    For i = 0 To UBound(keys)
+        resultArr(i + 1, 1) = keys(i)
+    Next i
+    
+    RemoveDuplicatesAndSort = resultArr
+End Function
+
